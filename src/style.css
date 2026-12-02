@@ -23,3 +23,6 @@ audio{display:none}footer{text-align:center;color:#585468;font-size:9px;padding:
 .artist-chips{display:flex;flex-wrap:wrap;gap:8px}
 .artist-chip{border:1px solid rgba(167,139,250,.25);background:#171426;color:#e9ddff;border-radius:999px;padding:9px 12px;font-size:12px}
 .russian-picks small{display:block;color:#9291a4;font-size:10px;line-height:1.5;margin-top:12px}
+.preview-badge{font-size:8px;color:#ff9aa2;background:#2d1a1e;border:1px solid #ff9aa255;border-radius:4px;padding:1px 6px;margin-left:6px;display:inline-block;vertical-align:middle}
+.upload-button{background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.45);color:#c4b5fd;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-size:16px;margin-left:8px}
+.upload-button:hover{background:rgba(139,92,246,.3)}

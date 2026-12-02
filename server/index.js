@@ -3,16 +3,73 @@ import cors from "cors";
 import dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
+import crypto from "crypto";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CLIENT_ID = process.env.JAMENDO_CLIENT_ID;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 app.use(cors());
 app.use(express.json());
+
+function verifyTelegramInitData(initData) {
+  if (!BOT_TOKEN) return true;
+  if (!initData) return false;
+
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (!hash) return false;
+
+  params.delete("hash");
+
+  const dataCheckString = Array.from(params.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+
+  const secretKey = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
+  const calculatedHash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+
+  return crypto.timingSafeEqual(
+    Buffer.from(calculatedHash, "hex"),
+    Buffer.from(hash, "hex")
+  );
+}
+
+function telegramAuthMiddleware(req, res, next) {
+  const initData = req.query.initData || req.headers["x-telegram-initdata"];
+  if (verifyTelegramInitData(initData)) {
+    next();
+  } else {
+    res.status(401).json({ error: "Unauthorized: invalid Telegram initData" });
+  }
+}
+
+const rateLimitMap = new Map();
+function rateLimiter(req, res, next) {
+  const ip = req.ip || req.connection.remoteAddress || "unknown";
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const maxRequests = 60;
+
+  const record = rateLimitMap.get(ip) || { count: 0, resetAt: now + windowMs };
+  if (now > record.resetAt) {
+    record.count = 0;
+    record.resetAt = now + windowMs;
+  }
+  record.count++;
+  rateLimitMap.set(ip, record);
+
+  if (record.count > maxRequests) {
+    res.set("Retry-After", Math.ceil((record.resetAt - now) / 1000));
+    return res.status(429).json({ error: "Слишком много запросов. Попробуйте позже." });
+  }
+  next();
+}
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -141,7 +198,7 @@ async function getAudiusTracks(search) {
     }));
 }
 
-app.get("/api/tracks", async (req, res) => {
+app.get("/api/tracks", telegramAuthMiddleware, rateLimiter, async (req, res) => {
   const search = String(req.query.search || "").slice(0, 100);
   const tag = String(req.query.tag || "").slice(0, 60);
 
